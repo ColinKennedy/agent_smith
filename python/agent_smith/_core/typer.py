@@ -1,25 +1,85 @@
-import dataclasses
+"""Any miscellaneous types to use internally."""
+
 import typing
 
-ToolResultResponse = dict[str, str]  # TODO: Replace with something real later.
-ToolResponse = dict[str, str]  # TODO: Replace with something real later.
+
+_MessageRoleType = typing.Literal["assistant", "system", "tool", "user"]
+Tool = typing.Callable[..., typing.Any]
 
 
 class BaseMessage(dict[str, str]):
-    def __init__(self, message: str, role: typing.Literal["system", "user"]) -> None:
-        super().__init__(role=role, message=message)
+    """Keep track of some generic `content`."""
+
+    def __init__(
+        self,
+        content: str,
+        role: _MessageRoleType,
+    ) -> None:
+        """Keep track of some generic `content`.
+
+        Args:
+            content: Some user prompt, AI response, or something to remember.
+            role: An explanation of what `content` represents.
+
+        """
+        super().__init__(role=role, content=content)
 
 
-@dataclasses.dataclass(frozen=True, kw_only=True)
-class Tool:
-    response: ToolResponse
+class AssistantMessage(BaseMessage):
+    """Whenever an AI responses to a user prompt."""
+
+    def __init__(self, content: str) -> None:
+        """Keep track of some AI response `content`.
+
+        Args:
+            content: Whatever an AI said back to the user, in response to their prompt.
+
+        """
+        super().__init__(content=content, role="assistant")
 
 
-@dataclasses.dataclass(frozen=True, kw_only=True)
-class CompletionResponse:
-    tool: Tool | None
+class SystemMessage(BaseMessage):
+    """A special content to tell the AI how it should address a user whenever it responses."""
+
+    def __init__(self, content: str) -> None:
+        """Keep track of some system context `content`.
+
+        Args:
+            content: Identity, constraints, or other important information to remember.
+
+        """
+        super().__init__(content=content, role="system")
+
+
+class ToolMessage(BaseMessage):
+    """The result of a tool call (that we then feed back into an AI)."""
+
+    def __init__(self, content: str, thinking_content: str | None = None) -> None:
+        """The tool result as a `content`.
+
+        Args:
+            content:
+                When an AI calls a tool, this is the structured results that we got back.
+            thinking_content:
+                Extra information to show to the user in the CLI
+                if it is requested. This information is usually too large to show by
+                default and the data could be passed to an AI but most likely won't be
+                because it's too large.
+
+        """
+        super().__init__(content=content, role="tool")
+
+        self._thinking_content = thinking_content
 
 
 class UserMessage(BaseMessage):
-    def __init__(self, message: str):
-        super().__init__(message=message, role="user")
+    """Some user text, from the CLI or API."""
+
+    def __init__(self, content: str) -> None:
+        """Keep track of some user prompt `content`.
+
+        Args:
+            content: Direct user input to remember.
+
+        """
+        super().__init__(content=content, role="user")

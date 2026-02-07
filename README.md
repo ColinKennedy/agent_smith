@@ -20,5 +20,20 @@ ollama pull rjmalagon/qwen3:14b-q8_0
 
 ## How To Run
 ```sh
-python python/main.py
+python -m agent_smith
+```
+
+## How To Develop
+### Initialization (Run Once Per-Terminal)
+```sh
+python -m venv .venv
+source .venv/bin/activate
+pip install -e .[development]
+```
+
+### Development Commands
+```sh
+make mypy
+make pylint
+make run-ruff
 ```
