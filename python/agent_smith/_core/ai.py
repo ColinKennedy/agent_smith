@@ -5,7 +5,7 @@ import typing
 import ollama
 import ollama._types
 
-from . import database, streamer, texter, typer
+from . import database, texter, typer
 
 
 ToolsRegistryType = dict[str, typer.Tool]
@@ -80,7 +80,9 @@ class Agent:
         return bool(message.tool_calls)
 
     def call_tools(
-        self, message: ollama._types.Message, stream: streamer.Stream
+        self,
+        message: ollama._types.Message,
+        stream: typing.Callable[..., typing.Any] | None = None,
     ) -> None:
         """Run all tools that the AI needs and keep track of their results.
 
@@ -93,13 +95,13 @@ class Agent:
             return
 
         if stream:
-            call_stream = stream.info
+            call_stream = stream
         else:
             call_stream = _do_nothing
 
         for tool in message.tool_calls or []:
             name = tool.function.name
-            call_stream('Calling "%s" tool.', name)
+            call_stream(f'Calling "{name}" tool.')
             call_function = self._tools_registry[name]
             result = call_function(tool.function.arguments)
             # TODO: How should tool errors be handled?
@@ -134,7 +136,7 @@ class Agent:
 
         return response
 
-    def greet(self) -> str:
+    def greet(self) -> None:
         """Ask the AI about itself and print the output to `stream`.
 
         Args:
@@ -142,9 +144,6 @@ class Agent:
 
         Raises:
             RuntimeError: If the AI is unresponsive, it may get an invalid message.
-
-        Returns:
-            Whatever text the AI responded with.
 
         """
         response = ollama.chat(
@@ -163,5 +162,3 @@ class Agent:
             )
 
         self._append_assistant_response(response)
-
-        return content

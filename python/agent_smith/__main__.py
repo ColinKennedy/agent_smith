@@ -7,13 +7,14 @@ python -m agent_smith
 
 """
 
+import asyncio
 import argparse
 import dataclasses
 import os
 import sys
 
 
-from ._core import ai, constant, streamer, registrar
+from ._core import ai, constant, registrar, renderer
 
 
 _MODEL = "qwen3:8b"  # TODO: Try out qwen3:14b or rjmalagon/qwen3:14b-q8_0
@@ -29,11 +30,6 @@ class _ParsedArguments:
     """
 
     modules: str | None
-
-
-def _get_user_input() -> str:
-    """Ask the user what they want."""
-    return input("You: ")
 
 
 def _get_tools() -> ai.ToolsRegistryType:
@@ -94,25 +90,14 @@ def _main(text: list[str]) -> None:
     """
     namespace = _parse_arguments(text)
     registrar.initialize_all_tools(namespace.modules)
-    stream = streamer.Stream()
+    # stream = streamer.Stream()
     agent = _initialize_agent()
     agent.initialize_system_messages(
         ["You are a weather reporter. Tell us about the weather!"]
     )
 
-    introduction = agent.greet()
-    stream.info(introduction)
-
-    while True:
-        user_input = _get_user_input()
-        response = agent.chat(user_input)
-        message = response.message
-
-        if message.content:
-            stream.info(message.content)
-
-        if agent.has_tools(message):
-            agent.call_tools(message, stream=stream)
+    agent.greet()
+    asyncio.run(renderer.main(agent))
 
 
 def main(text: list[str]) -> None:
