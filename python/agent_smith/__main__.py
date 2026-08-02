@@ -7,14 +7,15 @@ python -m agent_smith
 
 """
 
-import asyncio
 import argparse
+import asyncio
 import dataclasses
+import functools
 import os
 import sys
 
 
-from ._core import ai, constant, registrar, renderer
+from ._core import ai, callback, constant, registrar, renderer
 
 
 _MODEL = "qwen3:8b"  # TODO: Try out qwen3:14b or rjmalagon/qwen3:14b-q8_0
@@ -25,11 +26,16 @@ class _ParsedArguments:
     """All user-provided `agent_smith` configuration data.
 
     Args:
-        modules: All Python dot-separated namespaces to import and load.
+        modules:
+            All Python dot-separated namespaces to import and load.
+        memory_mode:
+            Describe how persistent memories should be stored (e.g. "always
+            look for memories vs only store memories when the user asks.")
 
     """
 
     modules: str | None
+    memory_mode: constant.MemoryMode
 
 
 def _get_tools() -> ai.ToolsRegistryType:
@@ -76,9 +82,19 @@ def _parse_arguments(text: list[str]) -> _ParsedArguments:
         default=os.getenv(constant.EnvironmentVariable.MODULES_PATH.value),
         help="The Python modules to look for + import `agent_smith` tools and plugins.",
     )
+    parser.add_argument(
+        "--memory-mode",
+        choices=[value.value for value in constant.MemoryMode],
+        default=constant.MemoryMode.EXPLICIT_ONLY.value,
+        type=constant.MemoryMode,
+        help="Memorize information so it can be retrieved later. "
+        f'"{constant.MemoryMode.AUTO.value}" mode will check your prompts for things to remember.',
+    )
     namespace = parser.parse_args(text)
 
-    return _ParsedArguments(modules=namespace.modules)
+    return _ParsedArguments(
+        modules=namespace.modules, memory_mode=namespace.memory_mode
+    )
 
 
 def _main(text: list[str]) -> None:
@@ -96,8 +112,14 @@ def _main(text: list[str]) -> None:
         ["You are a weather reporter. Tell us about the weather!"]
     )
 
+    agent.set_memory_mode(namespace.memory_mode)
     agent.greet()
-    asyncio.run(renderer.main(agent))
+    buffer = renderer.LogBuffer()
+    buffer.event_manager.prompt_finished.connect(
+        functools.partial(callback.on_prompt_finished, agent)
+    )
+
+    asyncio.run(renderer.main(buffer))
 
 
 def main(text: list[str]) -> None:

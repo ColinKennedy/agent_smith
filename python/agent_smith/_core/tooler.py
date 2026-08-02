@@ -1,6 +1,6 @@
 """A way to support tools with big argument/return payloads without working too hard.
 
-See [MemoryStore][] for details.
+See [Store][] for details.
 
 """
 
@@ -36,7 +36,7 @@ class _ArtifactData:
     value: _ArtifactPayloadType
 
 
-class MemoryStore:
+class Store:
     """An in-memory artifact storage.
 
     AIs can call external tools but the tools may return very large amounts of
@@ -90,13 +90,13 @@ class Tool:
 
     """
 
-    def __init__(self, name: str, tool: typer.Tool, store: MemoryStore) -> None:
+    def __init__(self, name: str, tool: typer.Tool, store: Store) -> None:
         """Wrap a runnable `tool` with artifact `store` capabilities.
 
         Args:
             name: The name of the tool.
             tool: The way to call the tool.
-            store: Some artifact storage, usually an external database like [MemoryStore][].
+            store: Some artifact storage, usually an external database like [Store][].
 
         """
         self._name = name

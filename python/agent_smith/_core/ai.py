@@ -5,7 +5,7 @@ import typing
 import ollama
 import ollama._types
 
-from . import database, texter, typer
+from . import commander, constant, memory, tooler, texter, typer
 
 
 ToolsRegistryType = dict[str, typer.Tool]
@@ -27,11 +27,13 @@ class Agent:
         """
         self._model = model
 
+        self._auto_memory = False
         self._history: list[typer.BaseMessage] = []
         self._tools_registry = tools
-        self._store = database.MemoryStore()
+        self._tool_store = tooler.Store()
+        self._memory_database = memory.Database()  # TODO: This does nothing, fix later
         self._tools = [
-            database.Tool(name=name, tool=tool, store=self._store)
+            tooler.Tool(name=name, tool=tool, store=self._tool_store)
             for name, tool in self._tools_registry.items()
         ]
 
@@ -55,6 +57,15 @@ class Agent:
         message = typer.AssistantMessage(content)
         self._history.append(message)
 
+    def _memorize_if_needed(self, text: str) -> None:
+        """Check `text` for 1-or-more facts and write them to the memory database.
+
+        Args:
+            text: A raw user prompt to consider.
+
+        """
+        raise RuntimeError("TODO: Finish")
+
     def initialize_system_messages(self, messages: list[str]) -> None:
         """Describe the identity of this AI (what are its constraints, its persona, etc).
 
@@ -64,6 +75,10 @@ class Agent:
         """
         self._history.clear()
         self._history.extend([typer.SystemMessage(message) for message in messages])
+
+    def _is_auto_memory_enabled(self) -> bool:
+        """If `True`, the AI will check for "things to remember" in every user prompt."""
+        return self._auto_memory
 
     def has_tools(self, message: ollama._types.Message) -> bool:
         """Check if `message` needs to call at least one too.
@@ -115,7 +130,7 @@ class Agent:
             self._history.append(
                 typer.ToolMessage(
                     f'Tool "{name}" was called.',
-                    thinking_content=f"Data:\n\n{texter.get_rich_text(self._store.get_value(result))}",
+                    thinking_content=f"Data:\n\n{texter.get_rich_text(self._tool_store.get_value(result))}",
                 )
             )
 
@@ -129,6 +144,9 @@ class Agent:
             The response from the AI.
 
         """
+        if self._is_auto_memory_enabled() or commander.is_memory_command(text):
+            self._memorize_if_needed(commander.strip_memory_text(text))
+
         self._history.append(typer.UserMessage(text))
 
         response = ollama.chat(self._model, messages=self._history, tools=self._tools)
@@ -162,3 +180,12 @@ class Agent:
             )
 
         self._append_assistant_response(response)
+
+    def set_memory_mode(self, value: constant.MemoryMode) -> None:
+        """Remember `value` so we can use it to control write/recall behavior later.
+
+        Args:
+            value: The "memory" access policy.
+
+        """
+        self._auto_memory = value == constant.MemoryMode.AUTO

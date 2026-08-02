@@ -76,6 +76,7 @@ def register_tool(
     caller: typing.Callable[..., typing.Any],
     tags: typing.Container[str],
     description: str | None = None,
+    force: bool = False,
 ) -> None:
     """Add `caller` under `name` to the available tools for `agent_smith` to run.
 
@@ -89,8 +90,17 @@ def register_tool(
             e.g. `{"assistant", "boating", "ocean"}`.
         description:
             A concise explanation of what the tool does. If no description is given, we try to
+        force:
+            If `True`, add `name` even if it already exists. If `False`, fail instead.
+
+    Raises:
+        EnvironmentError: If `name` is already a registered tool and `force` is `False`.
+
     """
     if description is None:
         description = _get_docstring_summary(caller)
+
+    if name in _TOOLS and not force:
+        raise EnvironmentError(f'Name "{name}" is already a registered tool.')
 
     _TOOLS[name] = {"description": description, "function": caller, "tags": tags}

@@ -28,4 +28,11 @@ setuptools.setup(
     packages=setuptools.find_packages(where="python"),
 
     install_requires=_read_requirements(),
+    extras_require={
+        "development": [
+            "basedpyright>=1.37,<2",
+            "pylint>=4.0,<5",
+            "ruff>=0.15,<1",
+        ],
+    },
 )
